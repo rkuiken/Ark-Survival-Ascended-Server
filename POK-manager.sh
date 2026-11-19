@@ -8943,6 +8943,10 @@ _main_handle_emergency_restore() {
     return 1
   fi
 
+  if ! _main_acquire_global_lock_for_action "$action"; then
+    return 1
+  fi
+
   echo "Emergency restore requested. Attempting to recover from backup..."
   if [ -f "$backup_path" ]; then
     cp "$backup_path" "$0"
@@ -8962,6 +8966,14 @@ _main_handle_immediate_action() {
   local action="$1"
 
   _MAIN_ACTION_HANDLED=true
+  case "$action" in
+  -force-restore|-api-recovery)
+    if ! _main_acquire_global_lock_for_action "$action"; then
+      return 1
+    fi
+    ;;
+  esac
+
   case "$action" in
   -validate_update)
     return 0
@@ -9036,11 +9048,22 @@ _main_global_lock_mode_for_action() {
   esac
 }
 
+_main_acquire_global_lock_for_action() {
+  local action="$1"
+  local instance_name="${2:-}"
+  local lock_mode
+
+  if ! lock_mode="$(_main_global_lock_mode_for_action "$action" "$instance_name")"; then
+    return 0
+  fi
+
+  manager_lock_acquire "manager-global" 0 "$lock_mode"
+}
+
 _manage_service_acquire_action_locks() {
   local action="$1"
   local instance_name="$2"
   local additional_args_string="${3:-}"
-  local global_lock_mode
   local instance_lock_scope
 
   case "$action" in
@@ -9049,10 +9072,8 @@ _manage_service_acquire_action_locks() {
     ;;
   esac
 
-  if global_lock_mode="$(_main_global_lock_mode_for_action "$action" "$instance_name")"; then
-    if ! manager_lock_acquire "manager-global" 0 "$global_lock_mode"; then
-      return 1
-    fi
+  if ! _main_acquire_global_lock_for_action "$action" "$instance_name"; then
+    return 1
   fi
 
   if instance_lock_scope="$(_main_instance_lock_scope_for_action "$action" "$instance_name")"; then
@@ -9068,6 +9089,14 @@ _main_handle_meta_action() {
   local action="$1"
 
   _MAIN_ACTION_HANDLED=true
+  case "$action" in
+  -beta|-stable|-upgrade|-migrate)
+    if ! _main_acquire_global_lock_for_action "$action"; then
+      return 1
+    fi
+    ;;
+  esac
+
   case "$action" in
   -beta)
     set_beta_mode "beta"

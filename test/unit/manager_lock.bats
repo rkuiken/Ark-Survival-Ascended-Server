@@ -501,3 +501,196 @@ load '../test_helper/project.bash'
     assert_success
     assert_output --partial "global and read-only actions verified"
 }
+
+@test "global action lock helper acquires classified modes and skips read-only actions" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            acquired_locks=()
+            manager_lock_acquire() {
+                acquired_locks+=("$1:${3:-exclusive}")
+            }
+
+            _main_acquire_global_lock_for_action "-start" "demo"
+            _main_acquire_global_lock_for_action "-update" ""
+            _main_acquire_global_lock_for_action "-status" "demo"
+
+            test "${#acquired_locks[@]}" -eq 2
+            test "${#acquired_locks[0]}" = "manager-global:shared"
+            test "${#acquired_locks[1]}" = "manager-global:exclusive"
+
+            printf "%s\n" "${acquired_locks[@]}"
+        '
+    assert_success
+    assert_output --partial "manager-global:shared"
+    assert_output --partial "manager-global:exclusive"
+}
+
+@test "meta actions lock before mutation and leave version unlocked" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            events=()
+
+            _main_acquire_global_lock_for_action() {
+                events+=("lock:$1")
+
+                if [ "$1" = "-upgrade" ]; then
+                    return 1
+                fi
+
+                return 0
+            }
+
+            set_beta_mode() {
+                events+=("beta:$1")
+            }
+            upgrade_pok_manager() {
+                events+=("mutation:upgrade")
+            }
+            display_version() {
+                events+=("version")
+            }
+
+            _main_handle_meta_action "-beta"
+
+            if _main_handle_meta_action "-upgrade"; then
+                echo "Blocked upgrade unexpectedly ran"
+                exit 1
+            fi
+
+            _main_handle_meta_action "-version"
+
+            expected_events=(
+                "lock:-beta"
+                "beta:beta"
+                "lock:-upgrade"
+                "version"
+            )
+
+            test "${#events[@]}" -eq "${#expected_events[@]}"
+
+            for index in "${!expected_events[@]}"; do
+                test "${events[$index]}" = "${expected_events[$index]}"
+            done
+
+            printf "%s\n" "${events[@]}"
+        '
+
+    assert_success
+    assert_output --partial "lock:-beta"
+    assert_output --partial "beta:beta"
+    assert_output --partial "lock:-upgrade"
+    assert_output --partial "version"
+    refute_output --partial "mutation:upgrade"
+}
+
+@test "immediate actions lock before mutation and leave validation unlocked" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            events=()
+
+            _main_acquire_global_lock_for_action() {
+                events+=("lock:$1")
+
+                if [ "$1" = "-api-recovery" ]; then
+                    return 1
+                fi
+
+                return 0
+            }
+
+            force_restore_from_backup() {
+                events+=("mutation:force-restore")
+            }
+
+            handle_api_recovery() {
+                events+=("mutation:api-recovery")
+            }
+
+            _main_handle_immediate_action "-force-restore"
+
+            if _main_handle_immediate_action "-api-recovery"; then
+                echo "Blocked API recovery unexpectedly ran"
+                exit 1
+            fi
+
+            _main_handle_immediate_action "-validate_update"
+
+            expected_events=(
+                "lock:-force-restore"
+                "mutation:force-restore"
+                "lock:-api-recovery"
+            )
+
+            test "${#events[@]}" -eq "${#expected_events[@]}"
+
+            for index in "${!expected_events[@]}"; do
+                test "${events[$index]}" = "${expected_events[$index]}"
+            done
+
+            printf "%s\n" "${events[@]}"
+        '
+
+    assert_success
+    assert_output --partial "lock:-force-restore"
+    assert_output --partial "mutation:force-restore"
+    assert_output --partial "lock:-api-recovery"
+    refute_output --partial "mutation:api-recovery"
+    refute_output --partial "lock:-validate_update"
+}
+
+@test "emergency restore stops before replacement when the global lock is blocked" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            events=()
+
+            _main_acquire_global_lock_for_action() {
+                events+=("lock:$1")
+                return 1
+            }
+
+            cp() {
+                events+=("mutation:copy")
+            }
+
+            chmod() {
+                events+=("mutation:chmod")
+            }
+
+            if _main_handle_emergency_restore "-emergency-restore"; then
+                echo "Blocked emergency restore unexpectedly ran"
+                exit 1
+            fi
+
+            if _main_handle_emergency_restore "-status"; then
+                echo "Non-emergency action was unexpectedly handled"
+                exit 1
+            fi
+
+            test "${#events[@]}" -eq 1
+            test "${events[0]}" = "lock:-emergency-restore"
+
+            printf "%s\n" "${events[@]}"
+        '
+
+    assert_success
+    assert_output --partial "lock:-emergency-restore"
+    refute_output --partial "mutation:copy"
+    refute_output --partial "mutation:chmod"
+    refute_output --partial "Emergency restore requested"
+}

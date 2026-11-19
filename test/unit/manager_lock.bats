@@ -519,8 +519,8 @@ load '../test_helper/project.bash'
             _main_acquire_global_lock_for_action "-status" "demo"
 
             test "${#acquired_locks[@]}" -eq 2
-            test "${#acquired_locks[0]}" = "manager-global:shared"
-            test "${#acquired_locks[1]}" = "manager-global:exclusive"
+            test "${acquired_locks[0]}" = "manager-global:shared"
+            test "${acquired_locks[1]}" = "manager-global:exclusive"
 
             printf "%s\n" "${acquired_locks[@]}"
         '

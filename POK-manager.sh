@@ -24,6 +24,18 @@ if ! source "$POK_MANAGER_LOCK_HELPER"; then
   return 1 2>/dev/null || exit 1
 fi
 
+POK_MANAGER_RESTIC_BACKUP_HELPER="$(dirname "$POK_MANAGER_SCRIPT_PATH")/scripts/restic_backup.sh"
+
+if [ ! -r "$POK_MANAGER_RESTIC_BACKUP_HELPER" ]; then
+  echo "Restic backup error: cannot read $POK_MANAGER_RESTIC_BACKUP_HELPER." >&2
+  return 1 2>/dev/null || exit 1
+fi
+
+if ! source "$POK_MANAGER_RESTIC_BACKUP_HELPER"; then
+  echo "Restic backup error: failed to load $POK_MANAGER_RESTIC_BACKUP_HELPER." >&2
+  return 1 2>/dev/null || exit 1
+fi
+
 PATH_CONFIG_FILE=""
 LAST_VERSION_FILE=""
 POK_MANAGER_INITIALIZED=0
@@ -6312,6 +6324,31 @@ _backup_prepare_instance_snapshot() {
   return 0
 }
 
+_backup_instance_incremental() {
+  local instance_name="$1"
+
+  if [ -z "$instance_name" ]; then
+    echo "Error: instance name is required for an incremental backup." >&2
+    return 1
+  fi
+
+  if _instance_has_running_server_process "$instance_name"; then
+    if ! _run_parallel_shutdown_stage "-verify-save" "Saving and verifying ${instance_name} before Restic backup..." "$instance_name"; then
+      echo "Error: SaveWorld verification failed for instance ${instance_name}. Restic snapshot was not created." >&2
+      return 1
+    fi
+  else
+    echo "No running ASA process detected for ${instance_name}; creating a Restic snapshot from existing files."
+  fi
+
+  if ! restic_backup_instance "$instance_name"; then
+    echo "Error: Restic snapshot failed for instance ${instance_name}." >&2
+    return 1
+  fi
+
+  return 0
+}
+
 _backup_instance_and_rotate() {
   local instance_name="$1"
 
@@ -6692,7 +6729,7 @@ _manage_service_requires_docker_permissions() {
   local action="$1"
 
   case "$action" in
-  -start | -stop | -rollback | -update | -create | -edit | -restore | -logs | -backup | -delete | -restart | -shutdown | -status | -chat | -saveworld | -fix)
+  -start | -stop | -rollback | -update | -create | -edit | -restore | -logs | -backup | -backup-incremental | -delete | -restart | -shutdown | -status | -chat | -saveworld | -fix)
     return 0
     ;;
   esac
@@ -6771,6 +6808,30 @@ _manage_service_handle_backup() {
   else
     backup_instance "$instance_name"
   fi
+}
+
+_manage_service_handle_incremental_backup() {
+  local instance_name="$1"
+
+  if [[ -z "$instance_name" || "${instance_name,,}" == "-all" ]]; then
+    if [[ -z "$instance_name" ]]; then
+      echo "No instance name or '-all' flag specified. Defaulting to incremental backups for all instances."
+    fi
+
+    local instance=($(list_instances))
+    local backup_failed=false
+
+    for instance in "${instances[@]}"; do
+      if ! _backup_instance_incremental "$instance"; then
+        backup_failed=true
+      fi
+    done
+
+    [ "$backup_failed" = false ]
+    return
+  fi
+
+  _backup_instance_incremental "$instance_name"
 }
 
 _manage_service_delete_instance_is_running() {
@@ -7305,6 +7366,9 @@ manage_service() {
   -backup)
     _manage_service_handle_backup "$instance_name"
     ;;
+  -backup-incremental)
+    _manage_service_handle_incremental_backup "$instance_name"
+    ;;
   -delete)
     _manage_service_handle_delete "$instance_name"
     ;;
@@ -7366,7 +7430,7 @@ manage_service() {
 }
 # Define valid actions
 declare -a valid_actions
-valid_actions=("-create" "-start" "-stop" "-rollback" "-saveworld" "-shutdown" "-restart" "-status" "-update" "-list" "-beta" "-stable" "-version" "-upgrade" "-logs" "-backup" "-delete" "-restore" "-migrate" "-setup" "-edit" "-custom" "-chat" "-clearupdateflag" "-API" "-validate_update" "-force-restore" "-emergency-restore" "-fix" "-api-recovery" "-changelog" "-rename")
+valid_actions=("-create" "-start" "-stop" "-rollback" "-saveworld" "-shutdown" "-restart" "-status" "-update" "-list" "-beta" "-stable" "-version" "-upgrade" "-logs" "-backup" "-backup-incremental" "-delete" "-restore" "-migrate" "-setup" "-edit" "-custom" "-chat" "-clearupdateflag" "-API" "-validate_update" "-force-restore" "-emergency-restore" "-fix" "-api-recovery" "-changelog" "-rename")
 
 display_usage() {
   echo "Usage: $0 {action} [instance_name|-all] [additional_args...]"
@@ -7389,6 +7453,7 @@ display_usage() {
   echo "  -chat \"<message>\" <instance_name|-all>    Send a chat message to an instance or all instances"
   echo "  -custom <command> <instance_name|-all>    Execute a custom command on an instance or all instances"
   echo "  -backup [instance_name|-all]              Backup an instance or all instances (defaults to all if not specified)"
+  echo "  -backup-incremental [instance_name|-all]  Create an incremental Restic snapshot (default to all if not specified)"
   echo "  -delete <instance_name|-all>              Delete an instance after confirmation (preserves existing backups)"
   echo "  -restore [instance_name]                  Restore an instance from a backup"
   echo "  -logs [-live] <instance_name>             Display logs for an instance (optionally live)"
@@ -9107,7 +9172,7 @@ _main_instance_lock_scope_for_action() {
   fi
 
   case "$action" in
-  -start|-stop|-saveworld|-shutdown|-restart|-chat|-custom|-backup|-delete|-restore|-clearupdateflag|-API)
+  -start|-stop|-saveworld|-shutdown|-restart|-chat|-custom|-backup|-backup-incremental|-delete|-restore|-clearupdateflag|-API)
     printf 'instance-%s\n' "$instance_name"
     return 0
     ;;
@@ -9122,7 +9187,7 @@ _main_global_lock_mode_for_action() {
   local instance_name="${2:-}"
 
   case "$action" in
-  -start|-stop|-saveworld|-shutdown|-restart|-chat|-custom|-backup|-delete|-restore|-clearupdateflag|-API)
+  -start|-stop|-saveworld|-shutdown|-restart|-chat|-custom|-backup|-backup-incremental|-delete|-restore|-clearupdateflag|-API)
     if [ -z "$instance_name" ] || [ "$instance_name" = "-all" ]; then
       printf '%s\n' "exclusive"
     else

@@ -175,6 +175,186 @@ load '../test_helper/project.bash'
     assert_output --partial "Backup restored successfully!"
 }
 
+@test "running instance backup verifies SaveWorld before archive and rotation" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            events=()
+
+            read_backup_config() {
+                events+=("config:$1")
+                max_backups=10
+                max_size_gb=10
+            }
+
+            _instance_has_running_server_process() {
+                events+=("probe:$1")
+                return 0
+            }
+
+            _run_parallel_shutdown_stage() {
+                events+=("save:$1:${*:3}")
+                return 0
+            }
+
+            backup_single_instance() {
+                events+=("backup:$1")
+                return 0
+            }
+
+            manage_backup_rotation() {
+                events+=("rotation:$1")
+                return 0
+            }
+
+            _backup_instance_and_rotate "demo"
+
+            expected_events=(
+                "config:demo"
+                "probe:demo"
+                "save:-verify-save:demo"
+                "backup:demo"
+                "rotation:demo"
+            )
+
+            test "${#events[@]}" -eq "${#expected_events[@]}"
+
+            for index in "${!expected_events[@]}"; do
+                test "${events[$index]}" = "${expected_events[$index]}"
+            done
+
+            printf "%s\n" "${events[@]}"
+        '
+
+    assert_success
+    assert_output --partial "save:-verify-save:demo"
+}
+
+@test "failed SaveWorld verification skips archive creation and rotation" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            events=()
+
+            read_backup_config() {
+                events+=("config:$1")
+                max_backups=10
+                max_size_gb=10
+            }
+
+            _instance_has_running_server_process() {
+                events+=("probe:$1")
+                return 0
+            }
+
+            _run_parallel_shutdown_stage() {
+                events+=("save:$1:${*:3}")
+                return 1
+            }
+
+            backup_single_instance() {
+                events+=("backup:$1")
+                return 0
+            }
+
+            manage_backup_rotation() {
+                events+=("rotation:$1")
+                return 0
+            }
+
+            if _backup_instance_and_rotate "demo"; then
+                echo "Backup unexpectedly succeeded"
+                exit 1
+            fi
+
+            expected_events=(
+                "config:demo"
+                "probe:demo"
+                "save:-verify-save:demo"
+            )
+
+            test "${#events[@]}" -eq "${#expected_events[@]}"
+
+            for index in "${!expected_events[@]}"; do
+                test "${events[$index]}" = "${expected_events[$index]}"
+            done
+
+            printf "%s\n" "${events[@]}"
+        '
+
+    assert_success
+    assert_output --partial "SaveWorld verification failed"
+    assert_output --partial "rotation was skipped"
+    refute_output --partial "backup:demo"
+    refute_output --partial "rotation:demo"
+}
+
+@test "stopped instance backup skips SaveWorld and archives existing files" {
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            events=()
+
+            read_backup_config() {
+                events+=("config:$1")
+                max_backups=10
+                max_size_gb=10
+            }
+
+            _instance_has_running_server_process() {
+                events+=("probe:$1")
+                return 1
+            }
+
+            _run_parallel_shutdown_stage() {
+                events+=("save:$1:${*:3}")
+                return 0
+            }
+
+            backup_single_instance() {
+                events+=("backup:$1")
+                return 0
+            }
+
+            manage_backup_rotation() {
+                events+=("rotation:$1")
+                return 0
+            }
+
+            _backup_instance_and_rotate "demo"
+
+            expected_events=(
+                "config:demo"
+                "probe:demo"
+                "backup:demo"
+                "rotation:demo"
+            )
+
+            test "${#events[@]}" -eq "${#expected_events[@]}"
+
+            for index in "${!expected_events[@]}"; do
+                test "${events[$index]}" = "${expected_events[$index]}"
+            done
+
+            printf "%s\n" "${events[@]}"
+        '
+
+    assert_success
+    assert_output --partial "No running ASA process detected"
+    assert_output --partial "backup:demo"
+    assert_output --partial "rotation:demo"
+    refute_output --partial "save:-verify-save"
+}
+
 @test "failed backup preserves existing archives and skips rotation" {
     run env REPO_ROOT="$PROJECT_ROOT" \
         BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \

@@ -6296,10 +6296,31 @@ EOF
   fi
 }
 
+_backup_prepare_instance_snapshot() {
+  local instance_name="$1"
+
+  if ! _instance_has_running_server_process "$instance_name"; then
+    echo "No running ASA process detected for ${instance_name}; backing up the existing saved files."
+    return 0
+  fi
+
+  if ! _run_parallel_shutdown_stage "-verify-save" "Saving and verifying ${instance_name} before backup..." "$instance_name"; then
+    echo "Error: SaveWorld verification failed for instance ${instance_name}. Backup was not created." >&2
+    return 1
+  fi
+
+  return 0
+}
+
 _backup_instance_and_rotate() {
   local instance_name="$1"
 
   read_backup_config "$instance_name"
+
+  if ! _backup_prepare_instance_snapshot "$instance_name"; then
+    echo "Error: Backup preparation failed for instance $instance_name. Existing archives were preserved and rotation was skipped." >&2
+    return 1
+  fi
 
   if ! backup_single_instance "$instance_name"; then
     echo "Error: Backup failed for instance $instance_name. Existing archives were preserved and rotation was skipped." >&2

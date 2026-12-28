@@ -6153,6 +6153,21 @@ has_zstd() {
     command -v zstd &>/dev/null && tar --help | grep -q zstd
 }
 
+_backup_archive_is_valid() {
+  local archive_path="${1:-}"
+  local archive_listing
+
+  if [ -z "$archive_path" ] || [ ! -s "$archive_path" ]; then
+    return 1
+  fi
+
+  if ! archive_listing="$(tar -taf "$archive_path" 2>/dev/null)"; then
+    return 1
+  fi
+
+  printf '%s\n' "$archive_listing" | grep -qE '^SavedArks(/|$)'
+}
+
 manage_backup_rotation() {
   local instance_name="$1"
   local max_backups="$2"
@@ -6277,36 +6292,60 @@ EOF
   fi
 }
 
+_backup_instance_and_rotate() {
+  local instance_name="$1"
+
+  read_backup_config "$instance_name"
+
+  if ! backup_single_instance "$instance_name"; then
+    echo "Error: Backup failed for instance $instance_name. Existing archives were preserved and rotation was skipped." >&2
+    return 1
+  fi
+
+  if ! manage_backup_rotation "$instance_name" "$max_backups" "$max_size_gb"; then
+    echo "Error: Backup rotation failed for instance $instance_name." >&2
+    return 1
+  fi
+
+  return 0
+}
+
 backup_instance() {
   local instance_name="$1"
+  local backup_failed=false
 
   if [[ "$instance_name" == "-all" ]]; then
     local instances=($(list_instances))
     for instance in "${instances[@]}"; do
       # Always ensure backup config exists before backing up
-      read_backup_config "$instance"
-      backup_single_instance "$instance"
-      manage_backup_rotation "$instance" "$max_backups" "$max_size_gb"
+      if ! _backup_instance_and_rotate "$instance"; then
+        backup_failed=true
+      fi
     done
   elif [ -z "$instance_name" ]; then
     echo "No instance name or '-all' flag specified. Defaulting to backing up all instances."
     local instances=($(list_instances))
     for instance in "${instances[@]}"; do
       # Always ensure backup config exists before backing up
-      read_backup_config "$instance"
-      backup_single_instance "$instance"
-      manage_backup_rotation "$instance" "$max_backups" "$max_size_gb"
+      if ! _backup_instance_and_rotate "$instance"; then
+        backup_failed=true
+      fi
     done
   else
     # Always ensure backup config exists before backing up
-    read_backup_config "$instance_name"
-    backup_single_instance "$instance_name"
-    manage_backup_rotation "$instance_name" "$max_backups" "$max_size_gb"
+    if ! _backup_instance_and_rotate "$instance_name"; then
+      backup_failed=true
+    fi
   fi
 
   # Adjust ownership and permissions for the backup directory
   local backup_dir="${BASE_DIR}/backups"
   adjust_ownership_and_permissions "$backup_dir"
+  if [ "$backup_failed" = true ]; then
+    return 1
+  fi
+
+  return 0
 }
 
 backup_single_instance() {
@@ -6327,6 +6366,8 @@ backup_single_instance() {
     backup_ext="tar.zst"
   fi
   local backup_file="${instance_name}_backup_${timestamp}.${backup_ext}"
+  local backup_path="${backup_dir}/${backup_file}"
+  local partial_backup_path="${backup_dir}/.${instance_name}_backup_${timestamp}.partial.${backup_ext}"
   
   # Create backup directory with proper permissions if it doesn't exist
   if [ ! -d "$backup_dir" ]; then
@@ -6348,7 +6389,7 @@ backup_single_instance() {
       fi
       
       # Apply ownership
-      chown $parent_uid:$parent_gid "$backup_dir"
+      chown "$parent_uid:$parent_gid" "$backup_dir"
     fi
   fi
 
@@ -6356,8 +6397,27 @@ backup_single_instance() {
   local saved_arks_dir="${instance_dir}/Saved/SavedArks"
   if [ -d "$saved_arks_dir" ]; then
     echo "Creating backup for instance $instance_name..."
-    tar -caf "${backup_dir}/${backup_file}" -C "$instance_dir/Saved" "SavedArks"
-    echo "Backup created: ${backup_dir}/${backup_file}"
+    rm -f -- "$partial_backup_path"
+
+    if ! tar -caf "$partial_backup_path" -C "$instance_dir/Saved" "SavedArks"; then
+      echo "Error: Failed to create backup archive for instance $instance_name." >&2
+      rm -f -- "$partial_backup_path"
+      return 1
+    fi
+
+    if ! _backup_archive_is_valid "$partial_backup_path"; then
+      echo "Error: Backup archive validation failed for instance $instance_name." >&2
+      rm -f -- "$partial_backup_path"
+      return 1
+    fi
+
+    if ! mv -f -- "$partial_backup_path" "$backup_path"; then
+      echo "Error: Failed to publish backup archive for instance $instance_name." >&2
+      rm -f -- "$partial_backup_path"
+      return 1
+    fi
+
+    echo "Backup created and verified: $backup_path"
     
     # Set proper permissions on the backup file
     if [ "$(id -u)" -eq 0 ]; then
@@ -6374,12 +6434,16 @@ backup_single_instance() {
       fi
       
       # Apply ownership
-      chown $parent_uid:$parent_gid "${backup_dir}/${backup_file}"
+      chown "$parent_uid:$parent_gid" "$backup_path"
     fi
   else
-    echo "SavedArks directory not found for instance $instance_name. Skipping backup."
+    echo "Error: SavedArks directory not found for instance $instance_name. Backup was not created." >&2
+    return 1
   fi
+
+  return 0
 }
+
 restore_instance() {
   local instance_name="$1"
   # Remove the trailing slash from $MAIN_DIR if it exists
@@ -6486,6 +6550,7 @@ restore_instance() {
     echo "No backups found for instance $instance_name."
   fi
 }
+
 select_instance() {
   local instances=($(list_instances))
   if [ ${#instances[@]} -eq 0 ]; then

@@ -6165,7 +6165,11 @@ _backup_archive_is_valid() {
     return 1
   fi
 
-  printf '%s\n' "$archive_listing" | grep -qE '^SavedArks(/|$)'
+  if ! printf '%s\n' "$archive_listing" | grep -qE '^SavedArks(/|$)'; then
+    return 1
+  fi
+
+  printf '%s\n' "$archive_listing" | grep -qE '^Config/WindowsServer(/|$)'
 }
 
 manage_backup_rotation() {
@@ -6399,7 +6403,7 @@ backup_single_instance() {
     echo "Creating backup for instance $instance_name..."
     rm -f -- "$partial_backup_path"
 
-    if ! tar -caf "$partial_backup_path" -C "$instance_dir/Saved" "SavedArks"; then
+    if ! tar -caf "$partial_backup_path" -C "$instance_dir/Saved" "SavedArks" "Config/WindowsServer"; then
       echo "Error: Failed to create backup archive for instance $instance_name." >&2
       rm -f -- "$partial_backup_path"
       return 1
@@ -6527,11 +6531,13 @@ restore_instance() {
 
       local instance_dir="${base_dir}/Instance_${instance_name}"
       local saved_arks_dir="${instance_dir}/Saved/SavedArks"
+      local config_dir="${instance_dir}/Saved/Config/WindowsServer"
 
       echo "Restoring backup: $(basename "$selected_backup") ..."
-      mkdir -p "$saved_arks_dir"
+      mkdir -p "$saved_arks_dir" "$config_dir"
       tar -xaf "$selected_backup" -C "$instance_dir/Saved"
       adjust_ownership_and_permissions "$saved_arks_dir"
+      adjust_ownership_and_permissions "$config_dir"
       echo "Backup restored successfully!"
 
       # Only start the server if it was running before

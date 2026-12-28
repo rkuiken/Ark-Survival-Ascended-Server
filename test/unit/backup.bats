@@ -4,9 +4,31 @@ load '../test_helper/bats-support/load.bash'
 load '../test_helper/bats-assert/load.bash'
 load '../test_helper/project.bash'
 
-@test "backup archive validation accepts a readable SavedArks archive" {
+@test "backup archive validation accepts world and config in one archive" {
     fixture_dir="$BATS_TEST_TMPDIR/valid-source"
     archive_path="$BATS_TEST_TMPDIR/valid-backup.tar.gz"
+
+    mkdir -p "$fixture_dir/SavedArks" "$fixture_dir/Config/WindowsServer"
+
+    printf '%s\n' "world-data" > "$fixture_dir/SavedArks/TheIsland_WP.ark"
+    printf '%s\n' "[ServerSettings]" > "$fixture_dir/Config/WindowsServer/GameUserSettings.ini"
+
+    tar -czf "$archive_path" -C "$fixture_dir" "SavedArks" "Config/WindowsServer"
+
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manager-base" \
+        ARCHIVE_PATH="$archive_path" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            source "$REPO_ROOT/POK-manager.sh"
+            _backup_archive_is_valid "$ARCHIVE_PATH"
+        '
+
+    assert_success
+}
+
+@test "backup archive validation rejects an archive without config" {
+    fixture_dir="$BATS_TEST_TMPDIR/world-only-source"
+    archive_path="$BATS_TEST_TMPDIR/world-only-backup.tar.gz"
 
     mkdir -p "$fixture_dir/SavedArks"
     printf '%s\n' "world-data" > "$fixture_dir/SavedArks/TheIsland_WP.ark"
@@ -20,7 +42,7 @@ load '../test_helper/project.bash'
             _backup_archive_is_valid "$ARCHIVE_PATH"
         '
 
-    assert_success
+    assert_failure
 }
 
 @test "backup archive validation rejects empty corrupt and unrelated archives" {
@@ -66,12 +88,14 @@ load '../test_helper/project.bash'
     assert_output --partial "invalid archives rejected"
 }
 
-@test "single-instance backup publishes one verified archive without partial files" {
+@test "single-instance backup publishes world and config in one verified archive" {
     base_dir="$BATS_TEST_TMPDIR/manager-base"
     saved_arks_dir="$base_dir/Instance_demo/Saved/SavedArks"
+    config_dir="$base_dir/Instance_demo/Saved/Config/WindowsServer"
 
-    mkdir -p "$saved_arks_dir"
+    mkdir -p "$saved_arks_dir" "$config_dir"
     printf '%s\n' "world-data" > "$saved_arks_dir/TheIsland_WP.ark"
+    printf '%s\n' "[ServerSettings]" > "$config_dir/GameUserSettings.ini"
 
     run env REPO_ROOT="$PROJECT_ROOT" \
         BASE_DIR="$base_dir" \
@@ -97,11 +121,58 @@ load '../test_helper/project.bash'
             _backup_archive_is_valid "${archives[0]}"
 
             printf "archive=%s\n" "${archives[0]}"
+
+            archive_listing="$(tar -taf "${archives[0]}")"
+
+            printf '%s\n' "$archive_listing" | grep -q '^SavedArks/TheIsland_WP\.ark$'
+            printf '%s\n' "$archive_listing" | grep -q '^Config/WindowsServer/GameUserSettings\.ini$'
         '
 
     assert_success
     assert_output --partial "Backup created and verified:"
     assert_output --partial "archive="
+}
+
+@test "restore extracts world and config and repairs both directories" {
+    base_dir="$BATS_TEST_TMPDIR/manager-base"
+    fixture_dir="$BATS_TEST_TMPDIR/restore-source"
+    backup_dir="$base_dir/backups/demo"
+    archive_path="$backup_dir/demo_backup_test.tar.gz"
+
+    mkdir -p "$fixture_dir/SavedArks" "$fixture_dir/Config/WindowsServer" "$backup_dir"
+
+    printf '%s\n' "restored-world" > "$fixture_dir/SavedArks/TheIsland_WP.ark"
+    printf '%s\n' "[ServerSettings]" > "$fixture_dir/Config/WindowsServer/GameUserSettings.ini"
+
+    tar -czf "$archive_path" -C "$fixture_dir" "SavedArks" "Config/WindowsServer"
+
+    run env REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$base_dir" \
+        POK_MANAGER_TEST_MODE=1 bash -lc '
+            set -e
+            source "$REPO_ROOT/POK-manager.sh"
+
+            ownership_log="$BASE_DIR/ownership_log"
+
+            list_running_instances() {
+                return 0
+            }
+
+            adjust_ownership_and_permissions() {
+                printf "%s\n" "$1" >> "$ownership_log"
+            }
+
+            restore_instance "demo" <<< "1"
+
+            test -f "$BASE_DIR/Instance_demo/Saved/SavedArks/TheIsland_WP.ark"
+            test -f "$BASE_DIR/Instance_demo/Saved/Config/WindowsServer/GameUserSettings.ini"
+
+            grep -Fxq "$BASE_DIR/Instance_demo/Saved/SavedArks" "$ownership_log"
+            grep -Fxq "$BASE_DIR/Instance_demo/Saved/Config/WindowsServer" "$ownership_log"
+        '
+
+    assert_success
+    assert_output --partial "Backup restored successfully!"
 }
 
 @test "failed backup preserves existing archives and skips rotation" {
@@ -241,9 +312,11 @@ load '../test_helper/project.bash'
 @test "validation failure removes partial files and publishes nothing" {
     base_dir="$BATS_TEST_TMPDIR/manager-base"
     saved_arks_dir="$base_dir/Instance_demo/Saved/SavedArks"
+    config_dir="$base_dir/Instance_demo/Saved/Config/WindowsServer"
 
-    mkdir -p "$saved_arks_dir"
+    mkdir -p "$saved_arks_dir" "$config_dir"
     printf '%s\n' "world-data" > "$saved_arks_dir/TheIsland_WP.ark"
+    printf '%s\n' "[ServerSettings]" > "$config_dir/GameUserSettings.ini"
 
     run env REPO_ROOT="$PROJECT_ROOT" \
         BASE_DIR="$base_dir" \

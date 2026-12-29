@@ -211,6 +211,7 @@ EOF
       STEAM_USERNAME="steam_user"
       STEAM_PASSWORD="steam_pass"
     }
+    _prompt_optional_steam_guard_code() { :; }
     _run_status_in_container() {
       printf "status:%s:%s\n" "$1" "$STEAM_USERNAME"
     }
@@ -236,6 +237,7 @@ EOF
       STEAM_USERNAME="steam_user"
       STEAM_PASSWORD="steam_pass"
     }
+    _prompt_optional_steam_guard_code() { :; }
     _run_status_in_container() {
       printf "status:%s:suppress=%s\n" "$1" "${STATUS_AUTH_SUPPRESS_CACHE_PROGRESS:-unset}"
     }
@@ -260,6 +262,7 @@ EOF
       STEAM_USERNAME="steam_user"
       STEAM_PASSWORD="steam_pass"
     }
+    _prompt_optional_steam_guard_code() { :; }
     _run_status_in_container() {
       printf "status:%s:suppress=%s\n" "$1" "${STATUS_AUTH_SUPPRESS_CACHE_PROGRESS:-unset}"
     }
@@ -344,6 +347,7 @@ EOF
       STEAM_USERNAME="steam_user"
       STEAM_PASSWORD="steam_pass"
     }
+    _prompt_optional_steam_guard_code() { :; }
     _run_status_in_container() {
       if [ -z "${STEAM_GUARD_CODE:-}" ]; then
         printf "Displaying server status...\nSTEAM_GUARD_REQUIRED:mobile authenticator\nError: Failed to get Steam session ticket.\n"
@@ -379,6 +383,7 @@ EOF
       STEAM_USERNAME="steam_user"
       STEAM_PASSWORD="steam_pass"
     }
+    _prompt_optional_steam_guard_code() { :; }
     _run_status_in_container() {
       if [ "$1" = "alpha" ] && [ -z "${STEAM_GUARD_CODE:-}" ]; then
         printf "STEAM_GUARD_REQUIRED:mobile authenticator\n"

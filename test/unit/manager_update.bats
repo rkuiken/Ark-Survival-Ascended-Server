@@ -49,6 +49,7 @@ load '../test_helper/project.bash'
     set -e
     mkdir -p "$BASE_DIR/ServerFiles/arkserver" "$BASE_DIR/config/POK-manager"
     source "$REPO_ROOT/POK-manager.sh"
+    exec </dev/null
 
     normalize_update_coordination_assignments() { :; }
     _rcon_print_running_instances() { :; }

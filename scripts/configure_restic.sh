@@ -5,9 +5,49 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BASE_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
+ensure_restic() {
+    if command -v restic >/dev/null 2>&1; then
+        echo "Restic is already installed: $(restic version | head -n 1)"
+        return 0
+    fi
+
+    echo "Restic is not installed"
+
+    read -r -p "Install Restic now? [Y/n] " install_restic
+
+    case "${install_restic,,}" in
+        n|no)
+            echo "Restic installation skipped"
+            return 1
+            ;;
+    esac
+
+    if command -v apt-get >/dev/null 2>&1; then
+        sudo apt-get update
+        sudo apt-get install -y restic
+    elif command -v dnf >/dev/null 2>&1; then
+        sudo dnf install -y restic
+    elif command -v apk >/dev/null 2>&1; then
+        sudo apk add restic
+    else
+        echo "No supported package manager was found." >&2
+        echo "Please install Restic manually for this operating system." >&2
+        return 1
+    fi
+
+    if ! command -v restic >/dev/null 2>&1; then
+        echo "Restic installation did not complete successfully." >&2
+        return 1
+    fi
+
+    echo "Restic installed successfully: $(restic version | head -n 1)"
+}
+
 SSH_ALIAS="${RESTIC_SSH_ALIAS:-ark-backup-nas}"
 SSH_KEY="${HOME}/.ssh/id_ed25519_ark_restic"
 SSH_CONFIG="${HOME}/.ssh/config"
+
+ensure_restic
 
 read -r -p "NAS hostname or IP: " NAS_HOST
 if [ -z "$NAS_HOST" ]; then

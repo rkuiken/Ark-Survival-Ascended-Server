@@ -6874,6 +6874,22 @@ _manage_service_handle_setup() {
   fi
 
   echo "Setup completed. Please run './POK-manager.sh -create <instance_name>' to create an instance."
+
+  echo ""
+  read -r -p "Configure Restic backups now? [y/N] " configure_backup
+
+  case "${configure_backup,,}" in
+    y|yes)
+      if ! _manage_service_handle_backup_setup; then
+        echo "Restic setup was not completed."
+        echo "You can run './POK-manager.sh -backup-setup' later."
+      fi
+      ;;
+    *)
+      echo "Restic setup skipped."
+      echo "You can run './POK-manager.sh -backup-setup' later."
+      ;;
+  esac
 }
 
 _manage_service_handle_create() {

@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BASE_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
 
 SSH_ALIAS="${RESTIC_SSH_ALIAS:-ark-backup-nas}"
-SSH_KEY="${HOME}/..ssh/id_ed25519_ark_restic"
+SSH_KEY="${HOME}/.ssh/id_ed25519_ark_restic"
 SSH_CONFIG="${HOME}/.ssh/config"
 
 read -r -p "NAS hostname or IP [192.168.1.2]: " NAS_HOST

@@ -456,6 +456,7 @@ Steam error: LoggedInElsewhere. This Steam account is currently logged in on ano
   run env REPO_ROOT="$PROJECT_ROOT" BASE_DIR="$BATS_TEST_TMPDIR/rcon-optional-guard-cache" POK_MANAGER_TEST_MODE=1 bash -lc '
     set -e
     source "$REPO_ROOT/POK-manager.sh"
+    exec </dev/null
     set +e
     output=$(_prompt_optional_steam_guard_code demo 2>&1)
     status=$?

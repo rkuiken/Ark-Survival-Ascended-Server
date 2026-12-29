@@ -6816,7 +6816,7 @@ _manage_service_handle_backup_setup() {
   fi
 
   echo "Exiting Restic configuration found."
-  read -r -p "Install the Restic systemd units now?[y/N] " install_units
+  read -r -p "Install the Restic systemd units now? [y/N] " install_units
 
   case "${install_units,,}" in
     y|yes)
@@ -6830,10 +6830,10 @@ _manage_service_handle_backup_setup() {
 
   read -r -p "Enable the incremental and retention timers now? [y/N] " enable_timers
 
-  case "${enable_timers;;}" in
+  case "${enable_timers,,}" in
     y|yes)
       sudo systemctl enable --now pok-manager-restic-incremental.timer
-      sudo systemctl enable --now pok-manager-restic-retention.tmer
+      sudo systemctl enable --now pok-manager-restic-retention.timer
       echo "Restic backup timers enabled."
       ;;
     *)

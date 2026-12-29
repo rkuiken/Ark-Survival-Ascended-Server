@@ -46,8 +46,8 @@ fi
 
 echo ""
 
-if ssh "$SSH_ALIAS" true 2>/dev/null; then
-    echo "Passwordless SSH access is already working."
+if printf 'bye\n' | sftp -q -oBatchMode=yes "$SSH_ALIAS" true 2>/dev/null; then
+    echo "Passwordless SFTP access is already working."
 else
     echo "Installing the public key on the NAS."
     echo "You may be asked for the NAS password once."
@@ -56,17 +56,17 @@ else
         echo ""
         echo "Unable to install the SSH key automatically."
         echo "Please check the SSH-key setup instruction for your NAS or operating systems."
-        echo "After passwordless SSH works, run this setup command again."
-        return 1
+        echo "After passwordless SFTP works, run this setup command again."
+        exit 1
     fi
     echo ""
     echo "Testing passwordless SFTP access..."
 
-    if ! ssh "$SSH_ALIAS" true 2>/dev/null; then
+    if ! printf 'bye\n' | sftp -q -oBatchMode=yes "$SSH_ALIAS" true 2>/dev/null; then
         echo ""
-        echo "The SSH was copied, but passwordless access still failed."
-        echo "Please verify the NAS SSH configuration manually."
-        return 1
+        echo "The SSH was copied, but passwordless SFTP access still failed."
+        echo "Please verify the NAS SFTP configuration manually."
+        exit 1
     fi
 fi
 echo ""

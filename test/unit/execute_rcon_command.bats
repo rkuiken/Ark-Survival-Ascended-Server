@@ -157,6 +157,7 @@ EOF
       printf "status:%s:%s:%s\n" "$1" "$STEAM_USERNAME" "$STEAM_PASSWORD"
     }
     _prompt_steam_guard_code() { echo "unexpected-guard-prompt"; return 1; }
+    _prompt_optional_steam_guard_code() { :; }
     run_in_container() { echo "unexpected-run"; }
     execute_rcon_command -status demo
   '

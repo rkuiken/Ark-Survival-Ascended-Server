@@ -6818,7 +6818,7 @@ _manage_service_handle_incremental_backup() {
       echo "No instance name or '-all' flag specified. Defaulting to incremental backups for all instances."
     fi
 
-    local instance=($(list_instances))
+    local instances=($(list_instances))
     local backup_failed=false
 
     for instance in "${instances[@]}"; do

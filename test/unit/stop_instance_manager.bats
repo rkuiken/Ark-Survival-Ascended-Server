@@ -475,6 +475,7 @@ EOF
     touch "$BASE_DIR/Instance_alpha/docker-compose-alpha.yaml"
     touch "$BASE_DIR/Instance_beta/docker-compose-beta.yaml"
     source "$REPO_ROOT/POK-manager.sh"
+    exec </dev/null
     list_instances() { echo "alpha beta"; }
     validate_instance() { return 0; }
     rollback_shared_server_files alpha false

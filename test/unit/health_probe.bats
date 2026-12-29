@@ -39,6 +39,7 @@ load '../test_helper/project.bash'
     UPDATE_MODE=FALSE
     RCON_ENABLED=FALSE
     is_process_running() { return 0; }
+    health_probe_startup_timed_out() { return 1; }
     set +e
     health_probe_main
     status=$?
@@ -240,6 +241,7 @@ load '../test_helper/project.bash'
     UPDATE_MODE=FALSE
     RCON_ENABLED=FALSE
     is_process_running() { return 0; }
+    health_probe_startup_timed_out() { return 1; }
     set +e
     health_probe_main
     status=$?

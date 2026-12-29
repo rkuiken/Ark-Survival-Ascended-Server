@@ -75,3 +75,51 @@ echo "Alias: ${SSH_ALIAS}"
 echo "User: ${NAS_USER}"
 echo "Host: ${NAS_HOST}"
 echo "Port: ${NAS_PORT}"
+
+CONFIG_DIR="${BASE_DIR}/config/POK-manager"
+RESTIC_CONFIG="${CONFIG_DIR}/restic.conf"
+PASSWORD_DIR="${HOME}/.config/pok-manager"
+PASSWORD_FILE="${PASSWORD_DIR}/restic-password"
+
+mkdir -p "$CONFIG_DIR" "$PASSWORD_DIR"
+chmod 700 "$PASSWORD_DIR"
+
+read -r -p "Remote Restic repository path [ARK-Restic/ark-server-repository]: " RESTIC_REMOTE_PATH
+RESTIC_REMOTE_PATH="${RESTIC_REMOTE_PATH:-ARK-Restic/ark-server-repository}"
+
+if [ -f "$PASSWORD_FILE" ]; then
+    echo "Using the existing Restic password file."
+else
+    read -r -s -p "Restic repository password: " RESTIC_PASSWORD
+    echo ""
+    read -r -s -p "Repeat Restic repository password: " RESTIC_PASSWORD_CONFIRM
+    echo ""
+
+    if [ "$RESTIC_PASSWORD" != "$RESTIC_PASSWORD_CONFIRM" ]; then
+        echo "The passwords do not match." >&2
+        exit 1
+    fi
+
+    umask 077
+    printf '%s\n' "$RESTIC_PASSWORD" > "$PASSWORD_FILE"
+    chmod 600 "$PASSWORD_FILE"
+fi
+
+RESTIC_REPOSITORY="sftp:${SSH_ALIAS}:${RESTIC_REMOTE_PATH}"
+
+if [ -f "$RESTIC_CONFIG" ]; then
+    echo "Existing Restic configuration found:"
+    echo "  $RESTIC_CONFIG"
+else
+    cat > "$RESTIC_CONFIG" <<EOF
+RESTC_REPOSITORY=${RESTIC_REPOSITORY}
+RESTIC_PASSWORD_FILE=${PASSWORD_FILE}
+RESTIC_KEEP_LAST=48
+RESTIC_KEEP_DAILY=14
+RESTIC_KEEP_WEEKLY=8
+RESTIC_KEEP_MONTHLY=6
+EOF
+    chmod 600 "$RESTIC_CONFIG"
+    echo "Restic configuration created:"
+    echo "  $RESTIC_CONFIG"
+fi

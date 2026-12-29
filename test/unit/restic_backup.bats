@@ -351,3 +351,77 @@ EOF
     assert_output --partial "restic:demo"
     refute_output --partial "save:"
 }
+
+@test "restic retention applies configured snapshot policy" {
+    run env \
+        REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/restic-retention" \
+        bash -lc '
+            set -e
+
+            config_dir="$BASE_DIR/config/POK-manager"
+            fake_bin="$BASE_DIR/fake-bin"
+            password_file="$BASE_DIR/restic-password"
+
+            mkdir -p "$config_dir" "$fake_bin"
+            printf "test-password\n" > "$password_file"
+            chmod 600 "$password_file"
+
+            cat > "$config_dir/restic.conf" <<EOF
+RESTIC_REPOSITORY=sftp:ark-backup-nas:ARK-Restic/ark-server-repository
+RESTIC_PASSWORD_FILE=$password_file
+RESTIC_KEEP_LAST=48
+RESTIC_KEEP_DAILY=14
+RESTIC_KEEP_WEEKLY=8
+RESTIC_KEEP_MONTHLY=6
+EOF
+            cat > "$fake_bin/restic" <<EOF
+#!/usr/bin/env bash
+printf "arg=%s\n" "\$@" > "$BASE_DIR/restic-arguments.log"
+EOF
+            chmod +x "$fake_bin/restic"
+
+            export PATH="$fake_bin:$PATH"
+            export RESTIC_ARGUMENT_LOG="$BASE_DIR/restic-arguments.log"
+
+            source "$REPO_ROOT/scripts/restic_backup.sh"
+
+            restic_backup_apply_retention "demo"
+
+            cat "$BASE_DIR/restic-arguments.log"
+        '
+
+    assert_success
+    assert_output --partial "arg=forget"
+    assert_output --partial "arg=instance-demo"
+    assert_output --partial "arg=48"
+    assert_output --partial "arg=14"
+    assert_output --partial "arg=8"
+    assert_output --partial "arg=6"
+    assert_output --partial "arg=--prune"
+}
+
+@test "manage_service routes retention to the Restic retention helper" {
+    run env \
+        REPO_ROOT="$PROJECT_ROOT" \
+        BASE_DIR="$BATS_TEST_TMPDIR/manage-retention" \
+        POK_MANAGER_TEST_MODE=1 \
+        bash -lc '
+            set -e
+
+            source "$REPO_ROOT/POK-manager.sh"
+
+            _manage_service_acquire_action_locks() {
+                return 0
+            }
+
+            restic_backup_apply_retention() {
+                echo "retention:$1"
+            }
+
+            manage_service -backup-retention demo
+        '
+
+    assert_success
+    assert_output --partial "retention:demo"
+}

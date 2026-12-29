@@ -123,3 +123,29 @@ restic_backup_instance() {
     echo "Restic snapshot completed for instance $instance_name."
     return 0
 }
+
+restic_backup_apply_retention() {
+    local instance_name="${1:-}"
+
+    if [ -z "$instance_name" ]; then
+        echo "Restic retention error: instance name is required." >&2
+        return 1
+    fi
+
+    if ! restic_backup_load_config; then
+        return 1
+    fi
+
+    echo "Applying Restic retention policy for instance ${instance_name}..."
+
+    restic \
+        --repo "$RESTIC_REPOSITORY" \
+        --password-file "$RESTIC_PASSWORD_FILE" \
+        forget \
+        --tag "instance-${instance_name}" \
+        --keep-last "${RESTIC_KEEP_LAST:-48}" \
+        --keep-daily "${RESTIC_KEEP_DAILY:-14}" \
+        --keep-weekly "${RESTIC_KEEP_WEEKLY:-8}" \
+        --keep-monthly "${RESTIC_KEEP_MONTHLY:-6}" \
+        --prune
+}

@@ -6834,6 +6834,31 @@ _manage_service_handle_incremental_backup() {
   _backup_instance_incremental "$instance_name"
 }
 
+_manage_service_handle_retention() {
+  local instance_name="$1"
+
+  if [[ -z "$instance_name" || "${instance_name,,}" == "-all" ]]; then
+    if [[ -z "$instance_name" ]]; then
+      echo "No instance name or '-all' flag specified. Defaulting to retention for all instances."
+    fi
+
+    local instances=($(list_instances))
+    local retention_failed=false
+    local instance
+
+    for instance in "${instances[@]}"; do
+      if ! restic_backup_apply_retention "$instance"; then
+        retention_failed=true
+      fi
+    done
+
+    [ "$retention_failed" = false ]
+    return
+  fi
+
+  restic_backup_apply_retention "$instance_name"
+}
+
 _manage_service_delete_instance_is_running() {
   local instance_name="$1"
   local running_instance
@@ -7369,6 +7394,9 @@ manage_service() {
   -backup-incremental)
     _manage_service_handle_incremental_backup "$instance_name"
     ;;
+  -backup-retention)
+    _manage_service_handle_retention "$instance_name"
+    ;;
   -delete)
     _manage_service_handle_delete "$instance_name"
     ;;
@@ -7423,14 +7451,14 @@ manage_service() {
     ;;
   *)
     echo "Invalid action. Usage: $0 {action} [additional_args...] {instance_name}"
-    echo "Actions include: -start, -stop, -update, -create, -setup, -status, -restart, -saveworld, -chat, -custom, -backup, -delete, -restore"
+    echo "Actions include: -start, -stop, -update, -create, -setup, -status, -restart, -saveworld, -chat, -custom, -backup, -backup-incremental, -backup-retention, -delete, -restore"
     exit 1
     ;;
   esac
 }
 # Define valid actions
 declare -a valid_actions
-valid_actions=("-create" "-start" "-stop" "-rollback" "-saveworld" "-shutdown" "-restart" "-status" "-update" "-list" "-beta" "-stable" "-version" "-upgrade" "-logs" "-backup" "-backup-incremental" "-delete" "-restore" "-migrate" "-setup" "-edit" "-custom" "-chat" "-clearupdateflag" "-API" "-validate_update" "-force-restore" "-emergency-restore" "-fix" "-api-recovery" "-changelog" "-rename")
+valid_actions=("-create" "-start" "-stop" "-rollback" "-saveworld" "-shutdown" "-restart" "-status" "-update" "-list" "-beta" "-stable" "-version" "-upgrade" "-logs" "-backup" "-backup-incremental" "-backup-retention" "-delete" "-restore" "-migrate" "-setup" "-edit" "-custom" "-chat" "-clearupdateflag" "-API" "-validate_update" "-force-restore" "-emergency-restore" "-fix" "-api-recovery" "-changelog" "-rename")
 
 display_usage() {
   echo "Usage: $0 {action} [instance_name|-all] [additional_args...]"
@@ -7454,6 +7482,7 @@ display_usage() {
   echo "  -custom <command> <instance_name|-all>    Execute a custom command on an instance or all instances"
   echo "  -backup [instance_name|-all]              Backup an instance or all instances (defaults to all if not specified)"
   echo "  -backup-incremental [instance_name|-all]  Create an incremental Restic snapshot (default to all if not specified)"
+  echo "  -backup-retention [instance_name|-all]    Apply Restic retention and prune snapshots"
   echo "  -delete <instance_name|-all>              Delete an instance after confirmation (preserves existing backups)"
   echo "  -restore [instance_name]                  Restore an instance from a backup"
   echo "  -logs [-live] <instance_name>             Display logs for an instance (optionally live)"
@@ -9195,7 +9224,7 @@ _main_global_lock_mode_for_action() {
     fi
     return 0
     ;;
-  -setup|-create|-rollback|-update|-fix|-rename|-edit|-beta|-stable|-upgrade|-migrate|-force-restore|-emergency-restore|-api-recovery)
+  -setup|-create|-rollback|-update|-fix|-rename|-edit|-beta|-stable|-upgrade|-migrate|-backup-retention|-force-restore|-emergency-restore|-api-recovery)
     printf '%s\n' "exclusive"
     return 0
     ;;

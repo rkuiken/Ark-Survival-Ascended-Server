@@ -45,16 +45,30 @@ EOF
 fi
 
 echo ""
-echo "Installing the public key on the NAS."
-echo "You may be asked for the NAS password once."
 
-ssh-copy-id -i "${SSH_KEY}.pub" "$SSH_ALIAS"
+if ssh "$SSH_ALIAS" true 2>/dev/null; then
+    echo "Passwordless SSH access is already working."
+else
+    echo "Installing the public key on the NAS."
+    echo "You may be asked for the NAS password once."
 
-echo ""
-echo "Testing passwordless SFTP access..."
+    if ! ssh-copy-id -i "${SSH_KEY}.pub" "$SSH_ALIAS"; then
+        echo ""
+        echo "Unable to install the SSH key automatically."
+        echo "Please check the SSH-key setup instruction for your NAS or operating systems."
+        echo "After passwordless SSH works, run this setup command again."
+        return 1
+    fi
+    echo ""
+    echo "Testing passwordless SFTP access..."
 
-ssh "$SSH_ALIAS" true
-
+    if ! ssh "$SSH_ALIAS" true 2>/dev/null; then
+        echo ""
+        echo "The SSH was copied, but passwordless access still failed."
+        echo "Please verify the NAS SSH configuration manually."
+        return 1
+    fi
+fi
 echo ""
 echo "NAS SSH connection configured successfully."
 echo "Alias: ${SSH_ALIAS}"

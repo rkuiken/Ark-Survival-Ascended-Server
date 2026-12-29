@@ -1,0 +1,10 @@
+[Unit]
+Description=Run ARK incremental Restic backup every 30 minutes
+
+[Timer]
+OnCalendar=*:0/30
+Persistent=true
+Unit=pok-manager-restic-incremental.service
+
+[Install]
+WantedBy=timers.target

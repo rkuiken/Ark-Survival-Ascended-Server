@@ -1,0 +1,10 @@
+[Unit]
+Description=Run weekly ARK Restic retention
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+Unit=pok-manager-restic-retention.service
+
+[Install]
+WantedBy=timers.target

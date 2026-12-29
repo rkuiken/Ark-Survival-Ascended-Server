@@ -1,0 +1,12 @@
+[Unit]
+Description=ARK Restic retention and prune
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+Group=@RUN_GROUP@
+Environment=HOME=@RUN_HOME@
+EnvironmentFile=-/etc/default/pok-manager
+ExecStart=/bin/bash -lc "exec \"${POK_MANAGER_DIR}/scripts/run_pok_manager.sh\" -backup-retention -all"

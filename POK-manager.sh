@@ -6754,6 +6754,11 @@ _manage_service_handle_all_instance_shortcut() {
   return 1
 }
 
+_manage_service_handle_backup_setup() {
+  echo "Restic backup setup wizard will be added here."
+  return 0
+}
+
 _manage_service_handle_setup() {
   root_tasks
   echo ""
@@ -7379,6 +7384,9 @@ manage_service() {
   -edit)
     edit_instance
     ;;
+  -backup-setup)
+    _manage_service_handle_backup_setup
+    ;;
   -setup)
     _manage_service_handle_setup
     ;;
@@ -7451,14 +7459,14 @@ manage_service() {
     ;;
   *)
     echo "Invalid action. Usage: $0 {action} [additional_args...] {instance_name}"
-    echo "Actions include: -start, -stop, -update, -create, -setup, -status, -restart, -saveworld, -chat, -custom, -backup, -backup-incremental, -backup-retention, -delete, -restore"
+    echo "Actions include: -start, -stop, -update, -create, -setup, -backup-setup, -status, -restart, -saveworld, -chat, -custom, -backup, -backup-incremental, -backup-retention, -delete, -restore"
     exit 1
     ;;
   esac
 }
 # Define valid actions
 declare -a valid_actions
-valid_actions=("-create" "-start" "-stop" "-rollback" "-saveworld" "-shutdown" "-restart" "-status" "-update" "-list" "-beta" "-stable" "-version" "-upgrade" "-logs" "-backup" "-backup-incremental" "-backup-retention" "-delete" "-restore" "-migrate" "-setup" "-edit" "-custom" "-chat" "-clearupdateflag" "-API" "-validate_update" "-force-restore" "-emergency-restore" "-fix" "-api-recovery" "-changelog" "-rename")
+valid_actions=("-create" "-start" "-stop" "-rollback" "-saveworld" "-shutdown" "-restart" "-status" "-update" "-list" "-beta" "-stable" "-version" "-upgrade" "-logs" "-backup" "-backup-incremental" "-backup-retention" "-delete" "-restore" "-migrate" "-setup" "-backup-setup" "-edit" "-custom" "-chat" "-clearupdateflag" "-API" "-validate_update" "-force-restore" "-emergency-restore" "-fix" "-api-recovery" "-changelog" "-rename")
 
 display_usage() {
   echo "Usage: $0 {action} [instance_name|-all] [additional_args...]"

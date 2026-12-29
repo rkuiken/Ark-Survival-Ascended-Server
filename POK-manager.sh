@@ -6755,8 +6755,92 @@ _manage_service_handle_all_instance_shortcut() {
 }
 
 _manage_service_handle_backup_setup() {
-  echo "Restic backup setup wizard will be added here."
-  return 0
+  local restic_config="${BASE_DIR}/config/POK-manager/restic.conf"
+  local password_file="${HOME}/.config/pok-manager/restic-password"
+
+  if ! command -v restic >/dev/null 2>&1; then
+    echo "Restic is not installed."
+    echo "Install Restic first, then run -backup-setup again."
+    return 1
+  fi
+
+  if [ ! -f "$restic_config" ] || [ ! -f "$password_file" ]; then
+    echo "Restic is not configured yet."
+
+    read -r -p "Configure the Restic repository now? [y/N] " configure_now
+
+    case "${configure_now,,}" in
+      y|yes)
+        bash "${BASE_DIR}/scripts/configure_restic.sh"
+        ;;
+      *)
+        echo "Restic setup cancelled."
+        return 1
+        ;;
+    esac
+  fi
+
+  if [ ! -f "$restic_config" ] || [ ! -f "$password_file" ]; then
+    echo "Restic setup did not create the required files."
+    return 1
+  fi
+
+  if ! restic_backup_load_config; then
+    return 1
+  fi
+
+  if ! restic \
+    --repo "$RESTIC_REPOSITORY" \
+    --password-file "$RESTIC_PASSWORD_FILE" \
+    snapshots >/dev/null 2>&1; then
+
+    echo "The Restic repository is not initialized yet."
+
+    read -r -p "Initiialize the repository now? [y/N]" initialize_repository
+
+    case "${initialize_repository,,}" in
+      y|yes)
+        if ! restic \
+          --repo "$RESTIC_REPOSITORY" \
+          --password-file "$RESTIC_PASSWORD_FILE" \
+          init; then
+          echo "Restic repository initialization failed." >&2
+          return 1
+        fi
+        ;;
+      *)
+        echo "Repository initialization skipped."
+        return 1
+        ;;
+    esac
+  fi
+
+  echo "Exiting Restic configuration found."
+  read -r -p "Install the Restic systemd units now?[y/N] " install_units
+
+  case "${install_units,,}" in
+    y|yes)
+      bash "${BASE_DIR}/scripts/install_restic_systemd.sh"
+      ;;
+    *)
+      echo "Restic systemd installation skipped."
+      return 0
+      ;;
+  esac
+
+  read -r -p "Enable the incremental and retention timers now? [y/N] " enable_timers
+
+  case "${enable_timers;;}" in
+    y|yes)
+      sudo systemctl enable --now pok-manager-restic-incremental.timer
+      sudo systemctl enable --now pok-manager-restic-retention.tmer
+      echo "Restic backup timers enabled."
+      ;;
+    *)
+      echo "Timers installed but left disabled."
+      ;;
+  esac
+
 }
 
 _manage_service_handle_setup() {

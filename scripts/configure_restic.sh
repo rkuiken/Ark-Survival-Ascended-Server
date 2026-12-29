@@ -18,7 +18,7 @@ NAS_PORT="${NAS_PORT:-8022}"
 read -pr -p "NAS username [ark-restic]: " NAS_USER
 NAS_USER="${NAS_USER:-ark-restic}"
 
-mkdir -p"${HOME}/.ssh"
+mkdir -p "${HOME}/.ssh"
 chmod 700 "${HOME}/.ssh"
 touch "$SSH_CONFIG"
 chmod 600 "$SSH_CONFIG"

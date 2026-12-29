@@ -10,6 +10,12 @@
 [![Version](https://img.shields.io/badge/Version-2.1.xx-blue?style=for-the-badge&logo=docker&logoColor=white)](https://github.com/Acekorneya/Ark-Survival-Ascended-Server)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/acekorneyab)
 
+## About this fork
+
+This repository is a fork of [AceKorneya/Ark-Survival-Ascended-Server](https://github.com/AceKorneya/Ark-Survival-Ascended-Server). The upstream project and its historical functionality remain the work of the original maintainers. This fork focuses on safer operation, backup reliability, testing, and long-running server management.
+
+See [Project Status and Roadmap](ROADMAP.md) for the fork's completed work, current priorities, and planned development phases.
+
 ## Introduction
 
 POK-manager.sh is a powerful and user-friendly script for managing Ark Survival Ascended Server instances using Docker. It simplifies the process of creating, starting, stopping, updating, and performing various operations on server instances, making it easy for both beginners and experienced users to manage their servers effectively.
@@ -61,14 +67,13 @@ mkdir -p ~/asa_server
 cd ~/asa_server
 
 # Download and set up POK-manager
-git clone https://github.com/Acekorneya/Ark-Survival-Ascended-Server.git && \
-mv Ark-Survival-Ascended-Server/POK-manager.sh . && \
-chmod +x POK-manager.sh && \
-mv Ark-Survival-Ascended-Server/defaults . && \
-rm -rf Ark-Survival-Ascended-Server
+git clone https://github.com/rkuiken/Ark-Survival-Ascended-Server.git .
+
+# Make the manager and helper scripts executable
+chmod +x POK-manager.sh scripts/*.sh
 
 # Run the setup command
-sudo ./POK-manager.sh -setup
+./POK-manager.sh -setup
 # NOTE: POK-manager will automatically install Docker and other dependencies if they're not found
 
 # Create your first server instance
@@ -80,6 +85,8 @@ After these steps, you'll have a working Ark Survival Ascended server setup. See
 ## Table of Contents
 
 - [Introduction](#introduction)
+- [About this fork](#about-this-fork)
+- [Project Status and Roadmap](ROADMAP.md)
 - [Prerequisites](#prerequisites)
 - [Critical System Requirements](#critical-system-requirements)
 - [Installation](#installation)
@@ -213,11 +220,8 @@ If you're new to Linux, follow these step-by-step instructions for a smooth setu
 
 5. **Download and set up POK-manager.sh**:
    ```bash
-   git clone https://github.com/Acekorneya/Ark-Survival-Ascended-Server.git && \
-   mv Ark-Survival-Ascended-Server/POK-manager.sh . && \
-   chmod +x POK-manager.sh && \
-   mv Ark-Survival-Ascended-Server/defaults . && \
-   rm -rf Ark-Survival-Ascended-Server
+   git clone https://github.com/rkuiken/Ark-Survival-Ascended-Server.git .
+   chmod +x POK-manager.sh scripts/*.sh
    ```
 
 6. **Run the setup command**:
@@ -232,6 +236,16 @@ If you're new to Linux, follow these step-by-step instructions for a smooth setu
    - Prepare the environment for your ARK server
    
    Since you're already running as the pokuser with UID 7777, this should work without permission issues.
+
+   ### Optional Restic backups
+
+   After setup, configure encrypted Restic backups to a NAS or another supported repository:
+
+   ```bash
+   ./POK-manager.sh -backup-setup
+   ```
+
+   This checks or installs Restic, configures the repository, and offers to enable scheduled backup timers.
 
 7. **Create your first server instance**:
    ```bash

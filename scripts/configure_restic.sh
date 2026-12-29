@@ -9,13 +9,16 @@ SSH_ALIAS="${RESTIC_SSH_ALIAS:-ark-backup-nas}"
 SSH_KEY="${HOME}/.ssh/id_ed25519_ark_restic"
 SSH_CONFIG="${HOME}/.ssh/config"
 
-read -r -p "NAS hostname or IP [192.168.1.2]: " NAS_HOST
-NAS_HOST="${NAS_HOST:-192.168.1.2}"
+read -r -p "NAS hostname or IP: " NAS_HOST
+if [ -z "$NAS_HOST" ]; then
+    echo "NAS hostname or IP is required" >&2
+    exit 1
+fi
 
-read -r -p "NAS SFTP port [8022]: " NAS_PORT
-NAS_PORT="${NAS_PORT:-8022}"
+read -r -p "NAS SFTP port [22]: " NAS_PORT
+NAS_PORT="${NAS_PORT:-22}"
 
-read -pr -p "NAS username [ark-restic]: " NAS_USER
+read -r -p "NAS username [ark-restic]: " NAS_USER
 NAS_USER="${NAS_USER:-ark-restic}"
 
 mkdir -p "${HOME}/.ssh"
@@ -43,7 +46,7 @@ fi
 
 echo ""
 echo "Installing the public key on the NAS."
-echo "You may beasked for the NAS password once."
+echo "You may be asked for the NAS password once."
 
 ssh-copy-id -i "${SSH_KEY}.pub" "$SSH_ALIAS"
 

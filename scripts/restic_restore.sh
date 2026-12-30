@@ -48,7 +48,7 @@ restic_restore_list_sources() {
     fi
 
     restic \
-        --repo "$RESPTIC_REPOSITORY" \
+        --repo "$RESTIC_REPOSITORY" \
         --password-file "$RESTIC_PASSWORD_FILE" \
         snapshots \
         --json |

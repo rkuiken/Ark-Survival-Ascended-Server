@@ -36,6 +36,18 @@ if ! source "$POK_MANAGER_RESTIC_BACKUP_HELPER"; then
   return 1 2>/dev/null || exit 1
 fi
 
+POK_MANAGER_RESTIC_RESTORE_HELPER="$(dirname "$POK_MANAGER_SCRIPT_PATH")/scripts/restic_restore.sh"
+
+if [ ! -r "$POK_MANAGER_RESTIC_RESTORE_HELPER" ]; then
+  echo "Restic restore error: cannot read $POK_MANAGER_RESTIC_RESTORE_HELPER." >&2
+  return 1 2>/dev/null || exit 1
+fi
+
+if ! source "$POK_MANAGER_RESTIC_RESTORE_HELPER"; then
+  echo "Restic restore error: failed to load $POK_MANAGER_RESTIC_RESTORE_HELPER." >&2
+  return 1 2>/dev/null || exit 1
+fi
+
 PATH_CONFIG_FILE=""
 LAST_VERSION_FILE=""
 POK_MANAGER_INITIALIZED=0

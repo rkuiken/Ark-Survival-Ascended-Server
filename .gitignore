@@ -20,6 +20,7 @@
 !/scripts/manager_lock.sh
 !/scripts/monitor_health.sh
 !/scripts/restic_backup.sh
+!/scripts/restic_restore.sh
 !/scripts/rollback_server.sh
 !/scripts/run_pok_manager.sh
 !/scripts/update_coordination.sh

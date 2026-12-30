@@ -34,6 +34,34 @@ restic_restore_load_config() {
     fi
 }
 
+restic_restore_list_sources() {
+    restic_restore_load_config || return 1
+
+    if ! command -v restic >/dev/null 2>&1; then
+        echo "Restic restore error: restic is not installed." >&2
+        return 1
+    fi
+
+    if ! command -v jq >/dev/null 2>&1; then
+        echo "Restic restore error: jq is required to list source instances." >&2
+        return 1
+    fi
+
+    restic \
+        --repo "$RESPTIC_REPOSITORY" \
+        --password-file "$RESTIC_PASSWORD_FILE" \
+        snapshots \
+        --json |
+        jq -r '
+            .[]?
+            | .paths[]?
+            | select(test("/Instance_[A-Za-z0-9][A-Za-z0-9_-]*/"))
+            | capture("/Instance_(?<nam>[A-Za-z0-9][A-Za-z0-9_-]*)/")
+            | .name
+        ' |
+        sort -u
+}
+
 restic_restore_validate_targets() {
     local source_instance="${1:-}"
     local target_instance="${2:-}"

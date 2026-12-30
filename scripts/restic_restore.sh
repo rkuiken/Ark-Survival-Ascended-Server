@@ -53,9 +53,9 @@ restic_restore_list_sources() {
         snapshots \
         --json |
         jq -r '
-            .[]?
-            | .paths[]?
-            | select(test("/Instance_[A-Za-z0-9][A-Za-z0-9_-]*/"))
+            .(if type == "array" then .[] else .snapshots[]? end)
+            | (.paths // [])[]
+            | select(type == "string")
             | capture("/Instance_(?<nam>[A-Za-z0-9][A-Za-z0-9_-]*)/")
             | .name
         ' |

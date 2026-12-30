@@ -62,6 +62,49 @@ restic_restore_list_sources() {
         sort -u
 }
 
+restic_restore_list_source_page() {
+    local page="${1:-0}"
+    local page_size="${2:-10}"
+    local start
+    local total
+    local index
+    local source_output
+    local -a sources=()
+
+    if ! [[ "$page" =~ ^[0-9]+$ ]]; then
+        echo "Restic restore error: page must be a non-negative integer." >&2
+        return 1
+    fi
+
+    if ! [[ "$page_size" =~ ^[1-9][0-9]*$ ]]; then
+        echo "Restic restore error: page size must be a positive integer." >&2
+        return 1
+    fi
+
+    source_output="$(restic_restore_list_sources)" || return 1
+
+    if [ -z "$source_output" ]; then
+        return 0
+    fi
+
+    mapfile -t sources <<<"$source_output"
+
+    start=$((page * page_size))
+    total=${#sources[@]}
+
+    if [ "$start" -ge "$total" ]; then
+        return 0
+    fi
+
+    for ((index = start; index < start + page_size && index < total; index++)); do
+        printf '%d) %s\n' "$((index + 1))" "${sources[index]}"
+    done
+
+    if [ $((start + page_size)) -lt "$total" ]; then
+        printf '%s\n' "m) more"
+    fi
+}
+
 restic_restore_validate_targets() {
     local source_instance="${1:-}"
     local target_instance="${2:-}"

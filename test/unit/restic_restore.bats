@@ -234,7 +234,7 @@ EOF
             source "$REPO_ROOT/scripts/restic_restore.sh"
 
             restic_restore_list_sources() {
-                printf "alpha\nbeta\ngamme\n"
+                printf "alpha\nbeta\ngamma\n"
             }
 
             restic_restore_list_source_page 0 2

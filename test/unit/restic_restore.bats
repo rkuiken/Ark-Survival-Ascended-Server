@@ -169,21 +169,52 @@ EOF
     assert_output --partial "Restic restore error: source instance does not exist: demo"
  }
 
- @test "restic restore rejects an empty snapshot" {
+ @test "restic restore defaults to latest with an empty snapshot" {
     run env \
         REPO_ROOT="$PROJECT_ROOT" \
         BASE_DIR="$BATS_TEST_TMPDIR/empty-snapshot" \
         bash -lc '
+
+            set -echo
+
+            config_dir = "$BASE_DIR/config/POK-manager"
+            fake_bin="$BASE_DIR/fake-bin"
+            password_file="$BASE_DIR/restic-password"
+
+            mkdir -p "$config_dir"
+            mkdir -p "$fake_bin"
             mkdir -p "$BASE_DIR/Instance_demo"
             mkdir -p "$BASE_DIR/Instance_restored"
-            touch "$BASE_DIR/Instance_restored/docker-compose-restored.yml"
+            
+            touch "$BASE_DIR/Instance_restored/docker-compose-restored.yaml"
+            printf "test-password\n" > $password_file"
+
+            cat > $config_dir/restic_conf" <<EOF
+RESTIC_REPOSITORY=test-repository
+RESTIC_PASSWORD_FILE=$password_file
+EOF
+
+            cat < $fake_bin/restic" <<'EOF'
+#!/usr/bin/env bash
+printf "%s\n" "$@" > "$RESTIC_ARGUMENT_LOG"
+EOF
+
+            chmod +x "$fake_bin/restic"
+
+            export PATH="$fake_bin:$PATH"
+            export RESTIC_ARGUMENT_LOG="$BASE_DIR/restic-arguments.log"
 
             source "$REPO_ROOT/scripts/restic_restore.sh"
-            restic_restore_validate_targets "demo" "restored" ""
+            
+            # Omit the snapshot argument
+            restic_restore_stage demo restored
+
+            cat "$RESTIC_ARGUMENT_LOG"
         '
 
-    assert_failure
-    assert_output --partial "Restic restore error: snapshot or 'latest' is required."
+    assert_success
+    assert_output --partial "restore"
+    assert_output --partial "latest"
  }
 
  @test "restic restore accepts a yml compose file" {
@@ -211,6 +242,7 @@ EOF
         bash -lc '
             source "$REPO_ROOT/scripts/restic_restore.sh"
             restic_restore_list_source_page -1 10
+            exit $?
         '
 
     assert_failure
@@ -221,6 +253,7 @@ EOF
         bash -lc '
             source "$REPO_ROOT/scripts/restic_restore.sh"
             restic_restore_list_source_page 0 0
+            exit $?
         '
 
         assert_failure
